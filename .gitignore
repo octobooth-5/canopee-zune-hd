@@ -1,0 +1,9 @@
+.DS_Store
+bin/
+obj/
+/run/
+/captures/
+/captures-test/
+__pycache__/
+.env
+.env.*

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canopée · Zune HD</title>
+<style>
+  html { color-scheme: dark; }
+  body { margin: 0; padding: 18px; background: #17171b; color: #f7f7fc; text-align: center; font: 14px system-ui, sans-serif; }
+  h1 { margin: 0 0 12px; font-size: 15px; font-weight: 500; }
+  canvas { display: block; width: min(100%, 408px, calc((100dvh - 120px) * 0.5667)); height: auto; margin: auto;
+           border: 1px solid #44434c; border-radius: 6px; background: black; image-rendering: pixelated;
+           touch-action: none; cursor: grab; user-select: none; }
+  p { color: #c3c0cc; margin: 12px 0 0; }
+</style>
+<main>
+  <h1>Canopée · émulateur Dorado</h1>
+  <canvas id="screen" width="272" height="480" aria-label="Écran tactile du Zune HD"></canvas>
+  <p id="status" role="status">Clique sur « actualiser », puis fais glisser la liste comme avec un doigt.</p>
+</main>
+<script type="module">
+  const screen = document.querySelector('#screen');
+  const context = screen.getContext('2d', {alpha: false});
+  const status = document.querySelector('#status');
+  const hint = status.textContent;
+  let version = 0;
+  let fastUntil = 0;
+
+  // Touches are sent in order, one request at a time; consecutive moves collapse to the latest.
+  const queue = [];
+  let sending = false;
+  let finger = null;
+
+  function point(event) {
+    const box = screen.getBoundingClientRect();
+    return {
+      x: Math.floor((event.clientX - box.left - screen.clientLeft) * screen.width / screen.clientWidth),
+      y: Math.floor((event.clientY - box.top - screen.clientTop) * screen.height / screen.clientHeight),
+    };
+  }
+
+  function send(state, event) {
+    const {x, y} = point(event);
+    const last = queue[queue.length - 1];
+    if (state === 'move' && last?.state === 'move') Object.assign(last, {x, y});
+    else queue.push({state, x, y});
+    fastUntil = performance.now() + 3000;
+    if (!sending) drain();
+  }
+
+  async function drain() {
+    sending = true;
+    while (queue.length) {
+      const {state, x, y} = queue.shift();
+      try {
+        const response = await fetch(`/touch?state=${state}&x=${x}&y=${y}`, {method: 'POST', body: ''});
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      } catch (error) {
+        status.textContent = `Le geste n’a pas été transmis (${error.message}).`;
+      }
+    }
+    sending = false;
+  }
+
+  screen.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || finger !== null) return;
+    const {x, y} = point(event);
+    if (x < 0 || y < 0 || x >= screen.width || y >= screen.height) return;
+    finger = event.pointerId;
+    try { screen.setPointerCapture(finger); } catch { /* the gesture still works without capture */ }
+    screen.style.cursor = 'grabbing';
+    event.preventDefault();
+    send('down', event);
+  });
+  screen.addEventListener('pointermove', event => {
+    if (event.pointerId === finger) send('move', event);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    screen.addEventListener(type, event => {
+      if (event.pointerId !== finger) return;
+      finger = null;
+      screen.style.cursor = 'grab';
+      send('up', event);
+    });
+  }
+
+  async function update() {
+    try {
+      if (!document.hidden) {
+        const response = await fetch(`/frame?after=${version}`, {cache: 'no-store'});
+        if (response.status !== 204) {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const bytes = new Uint8ClampedArray(await response.arrayBuffer());
+          context.putImageData(new ImageData(bytes, screen.width, screen.height), 0, 0);
+          version = Number(response.headers.get('X-Frame-Id'));
+          fastUntil = Math.max(fastUntil, performance.now() + 500);
+          status.textContent = hint;
+        }
+      }
+    } catch (error) {
+      version = 0;
+      status.textContent = `L’émulateur ne répond pas (${error.message}).`;
+    } finally {
+      setTimeout(update, performance.now() < fastUntil ? 25 : 120);
+    }
+  }
+  update();
+</script>
+</html>

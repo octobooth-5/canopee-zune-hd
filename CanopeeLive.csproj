@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DoradoSourceDir Condition="'$(DoradoSourceDir)' == ''">../dorado-emu/src</DoradoSourceDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="viewer.html" LogicalName="DoradoViewer.html" />
+    <ProjectReference Include="$(DoradoSourceDir)/Dorado.Xna.Game/Dorado.Xna.Game.csproj" />
+    <ProjectReference Include="$(DoradoSourceDir)/Dorado.Platform.Desktop/Dorado.Platform.Desktop.csproj" />
+  </ItemGroup>
+</Project>

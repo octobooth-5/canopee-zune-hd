@@ -1,0 +1,12 @@
+diff --git a/src/Dorado.Xna/Graphics/SpriteBatch.cs b/src/Dorado.Xna/Graphics/SpriteBatch.cs
+index 9020b51..bc6d65e 100644
+--- a/src/Dorado.Xna/Graphics/SpriteBatch.cs
++++ b/src/Dorado.Xna/Graphics/SpriteBatch.cs
+@@ -225,6 +225,6 @@ public class SpriteBatch : IDisposable
+             Rectangle glyph = spriteFont.Glyphs[index];
+             Vector3 kerning = spriteFont.Kerning[index];
+-            var offset = new Vector2(x + kerning.X, y + kerning.Y);
++            var offset = new Vector2((x + kerning.X) * scale.X, (y + kerning.Y) * scale.Y);
+             Draw(
+                 spriteFont.Texture,
+                 position + offset,
